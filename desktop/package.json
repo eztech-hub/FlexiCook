@@ -1,0 +1,8 @@
+{
+  "name": "flexicook-desktop",
+  "version": "1.0.0",
+  "description": "Portable Windows desktop edition of FlexiCook",
+  "author": "FlexiCook contributors",
+  "private": true,
+  "main": "main.cjs"
+}
