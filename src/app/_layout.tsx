@@ -24,6 +24,7 @@ export default function RootLayout() {
           <Stack.Screen name="import-review" options={{ presentation: 'modal' }} />
           <Stack.Screen name="manual-recipe" options={{ presentation: 'modal' }} />
           <Stack.Screen name="local-data" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="photo-credits" options={{ presentation: 'modal' }} />
         </Stack>
         <StatusBar style="dark" />
       </AppProvider>

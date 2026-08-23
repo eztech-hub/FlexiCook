@@ -1,4 +1,6 @@
-import { cloneRecipe, type Recipe } from '@/domain/recipe';
+import type { Recipe } from '@/domain/recipe';
+
+import { globalRecipes } from './globalRecipes';
 
 const createdAt = '2026-08-01T12:00:00.000Z';
 
@@ -240,71 +242,20 @@ const crispyTofuBowl: Recipe = {
 
 const baseRecipes = [spicyCoconutShrimp, lemonHerbChicken, tomatoRigatoni, crispyTofuBowl];
 
-const descriptors = [
-  'Garlic',
-  'Ginger',
-  'Smoky',
-  'Sesame',
-  'Lemony',
-  'Cozy',
-  'Weeknight',
-  'Golden',
-  'Herby',
-  'Crispy',
-  'One-Pan',
-  'Bright',
-  'Creamy',
-  'Roasted',
-  'Quick',
-];
+export const seedRecipes: Recipe[] = [...baseRecipes, ...globalRecipes];
 
-const subjects = ['Chicken Skillet', 'Shrimp Bowl', 'Tomato Pasta', 'Tofu Dinner', 'Green Bean Supper', 'Coconut Curry', 'Rice Bowl', 'Rigatoni', 'Veggie Skillet'];
+const byTag = (tag: string, limit = 8) =>
+  seedRecipes.filter((recipe) => recipe.tags?.includes(tag)).slice(0, limit).map((recipe) => recipe.id);
 
-const cloneAsCatalogRecipe = (base: Recipe, index: number): Recipe => {
-  const recipe = cloneRecipe(base);
-  const prefix = `catalog-${index}`;
-  const idMap = new Map(recipe.ingredients.map((ingredient) => [ingredient.id, `${prefix}-${ingredient.id}`]));
-  recipe.ingredients = recipe.ingredients.map((ingredient) => ({
-    ...ingredient,
-    id: idMap.get(ingredient.id) ?? ingredient.id,
-  }));
-  recipe.instructions = recipe.instructions.map((step) => {
-    let text = step.text;
-    let beginnerExplanation = step.beginnerExplanation;
-    idMap.forEach((newId, oldId) => {
-      text = text.replaceAll(`{{${oldId}}}`, `{{${newId}}}`);
-      beginnerExplanation = beginnerExplanation?.replaceAll(`{{${oldId}}}`, `{{${newId}}}`);
-    });
-    return {
-      ...step,
-      id: `${prefix}-${step.id}`,
-      text,
-      beginnerExplanation,
-      ingredientRefs: step.ingredientRefs?.map((id) => idMap.get(id) ?? id),
-    };
-  });
-  recipe.id = prefix;
-  recipe.title = `${descriptors[index % descriptors.length]} ${subjects[index % subjects.length]}`;
-  recipe.prepTimeMinutes = 8 + (index % 4) * 4;
-  recipe.cookTimeMinutes = 14 + (index % 5) * 4;
-  recipe.tags = [...new Set([...(recipe.tags ?? []), index % 3 === 0 ? 'Quick' : 'Weeknight'])];
-  return recipe;
-};
-
-export const seedRecipes: Recipe[] = [
-  ...baseRecipes,
-  ...Array.from({ length: 116 }, (_, index) =>
-    cloneAsCatalogRecipe(baseRecipes[index % baseRecipes.length], index + 1),
-  ),
-];
+const byRegion = (region: string, limit = 8) => byTag(region, limit);
 
 export const homeSections = [
-  { title: 'Popular this week', subtitle: 'Recipes home cooks are adapting right now', recipeIds: seedRecipes.slice(0, 8).map((recipe) => recipe.id) },
-  { title: 'Easy weeknight dinners', subtitle: 'Low effort, genuinely good', recipeIds: seedRecipes.slice(8, 16).map((recipe) => recipe.id) },
+  { title: 'Popular around the world', subtitle: 'Familiar favorites worth cooking at home', recipeIds: byTag('Popular') },
+  { title: 'Latin American & Caribbean', subtitle: 'Bright, comforting classics from tacos to adobo', recipeIds: [...byRegion('Latin American', 4), ...byRegion('Caribbean', 4)] },
   { title: '30 minutes or less', subtitle: 'From fridge to table, fast', recipeIds: seedRecipes.filter((recipe) => (recipe.prepTimeMinutes ?? 0) + (recipe.cookTimeMinutes ?? 0) <= 30).slice(0, 8).map((recipe) => recipe.id) },
-  { title: 'High-protein', subtitle: 'Satisfying meals that flex with your portions', recipeIds: seedRecipes.filter((recipe) => recipe.tags?.includes('High Protein')).slice(0, 8).map((recipe) => recipe.id) },
-  { title: 'Beginner friendly', subtitle: 'Clear steps, helpful technique guidance', recipeIds: seedRecipes.filter((recipe) => recipe.difficulty === 'beginner').slice(12, 20).map((recipe) => recipe.id) },
-  { title: 'Asian favorites', subtitle: 'Savory, bright, and adaptable', recipeIds: seedRecipes.filter((recipe) => recipe.tags?.includes('Asian')).slice(0, 8).map((recipe) => recipe.id) },
+  { title: 'European classics', subtitle: 'Beloved pasta, bakes, soups, and roasts', recipeIds: byRegion('European') },
+  { title: 'Asian favorites', subtitle: 'Popular dishes from South, East, and Southeast Asia', recipeIds: [...byRegion('South Asian', 3), ...byRegion('East Asian', 3), ...byRegion('Southeast Asian', 2)] },
+  { title: 'Beginner friendly', subtitle: 'Straightforward recipes for confident home cooking', recipeIds: seedRecipes.filter((recipe) => recipe.difficulty === 'beginner').slice(0, 8).map((recipe) => recipe.id) },
 ];
 
-export const filterLabels = ['Quick', 'Chicken', 'Beef', 'Seafood', 'Pasta', 'Asian', 'High Protein', 'Vegetarian', 'Desserts', 'Beginner Friendly'] as const;
+export const filterLabels = ['Popular', 'Quick', 'Chicken', 'Beef', 'Seafood', 'Pasta', 'Rice', 'Vegetarian', 'Soup', 'Breakfast'] as const;

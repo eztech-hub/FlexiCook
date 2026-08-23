@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Bookmark, ChefHat, ChevronLeft, Clock, Gauge, Minus, PackageOpen, Settings2, Sparkles, Users, Wrench } from 'lucide-react-native';
@@ -13,6 +13,7 @@ import { IngredientRow } from '@/components/IngredientRow';
 import { IngredientActionSheet } from '@/components/IngredientActionSheet';
 import { AdaptationBanner } from '@/components/AdaptationBanner';
 import { useApp } from '@/state/AppProvider';
+import { recipePhotoCreditById } from '@/data/recipePhotoCredits';
 import { resolveRecipeImage } from '@/ui/recipeImages';
 import { colors, radii, shadow, spacing, typography } from '@/ui/theme';
 
@@ -25,6 +26,7 @@ export default function RecipeDetailScreen() {
   const [selectedIngredient, setSelectedIngredient] = useState<Ingredient>();
   const [sheetOpen, setSheetOpen] = useState(false);
   const effectiveSkill = version?.history[version.history.length - 1]?.constraints?.skillLevel ?? state.preferences.skillLevel;
+  const photoCredit = recipeId ? recipePhotoCreditById[recipeId] : undefined;
 
   useEffect(() => {
     if (recipeId) markRecent(recipeId);
@@ -50,6 +52,11 @@ export default function RecipeDetailScreen() {
         </View>
         <View style={styles.content}>
           <Text style={styles.source}>{recipe.source?.creator ?? 'FlexiCook Kitchen'}</Text>
+          {photoCredit ? (
+            <Pressable accessibilityRole="link" onPress={() => void Linking.openURL(photoCredit.sourceFileUrl)}>
+              <Text style={styles.photoCredit}>Photo: {photoCredit.creator} · {photoCredit.license}</Text>
+            </Pressable>
+          ) : null}
           <Text style={styles.title}>{recipe.title}</Text>
           {recipe.description ? <Text style={styles.description}>{recipe.description}</Text> : null}
           <View style={styles.metaRow}>
@@ -123,6 +130,7 @@ const styles = StyleSheet.create({
   save: { right: spacing.lg },
   content: { padding: spacing.xl },
   source: { ...typography.label, color: colors.accent, textTransform: 'uppercase', fontSize: 11 },
+  photoCredit: { ...typography.small, color: colors.inkMuted, marginTop: spacing.xs, textDecorationLine: 'underline' },
   title: { ...typography.display, marginTop: spacing.sm },
   description: { ...typography.body, color: colors.inkMuted, marginTop: spacing.md },
   metaRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.lg, marginVertical: spacing.xl },

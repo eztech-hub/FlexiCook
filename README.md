@@ -8,7 +8,7 @@ FlexiCook is a mobile-first Expo recipe app built around one interaction: tap an
 
 - Four-tab Expo Router app: Home, Saved, Import, Profile
 - Short onboarding for cooking confidence, measurement system, and interests
-- 120 original/demo structured recipes, including the exact Spicy Coconut Shrimp acceptance recipe
+- 154 original structured recipes: four FlexiCook originals plus 150 popular dishes from around the world
 - Full title, ingredient, cuisine, tag, time, and difficulty search architecture
 - Ingredient-anchored and serving-based scaling
 - `linear`, `limited`, `fixed`, and `nonlinear` scaling behavior
@@ -21,6 +21,7 @@ FlexiCook is a mobile-first Expo recipe app built around one interaction: tap an
 - Full-screen cook mode with referenced ingredient amounts, timers, and screen wake lock
 - Saved recipes, recent recipes, and editable collections
 - URL/text import service boundary, caption fallback, confidence-aware review, and manual creation
+- Persistent social/web post bookmarks with public Open Graph thumbnails and one-tap access to the original post
 - Supabase Auth client, relational Postgres schema, Storage bucket policies, and Row Level Security
 - Offline-first demo mode using AsyncStorage when Supabase credentials are absent
 - Local-first runtime mode with validated browser persistence and portable JSON backup/restore
@@ -69,6 +70,7 @@ Local behavior:
 - Profile → **Local data & backups** exports or restores a versioned JSON backup.
 - Text and manual imports are parsed on-device.
 - URL import calls `http://127.0.0.1:8787`, where the bundled local companion reads public Recipe JSON-LD. It blocks local/private network targets, limits redirects, response size, and request time, and still requires user review.
+- Saving a post uses the same guarded local companion to read public Open Graph title, description, creator, and thumbnail metadata. The bookmark remains saved even when a site withholds its preview.
 - Instagram, TikTok, and YouTube links use pasted caption/recipe text when structured Recipe data is unavailable.
 - Screenshot understanding remains optional because it requires a local vision model; pasting visible text is always available.
 
@@ -170,6 +172,7 @@ The local recipe repository remains the source of truth in the local edition. Cl
 
 - **Text:** parses explicit Ingredients and Instructions sections locally.
 - **URL:** classifies Instagram, TikTok, YouTube, or general web sources, then delegates extraction. Demo mode accepts pasted caption/text as a graceful fallback.
+- **Saved post:** stores a deduplicated Instagram, TikTok, YouTube, or web link separately from recipes, includes its public thumbnail when available, and reopens the original from Saved → Posts.
 - **Screenshot:** the AI interface accepts image URIs. Demo mode directs the user to paste visible text rather than pretending OCR succeeded.
 - **Manual:** creates text with explicit sections, normalizes it, then routes through the same structured review screen.
 
@@ -177,7 +180,7 @@ Every import is reviewed before save. Missing quantities produce warnings rather
 
 ## Original assets and seed content
 
-The recipe copy and seed data are original demonstration content created for FlexiCook. Four original food photographs are stored under `assets/images/recipes`; no third-party recipe article or copyrighted recipe corpus is scraped into the app.
+The recipe copy and quantities are original FlexiCook content informed by general culinary research; no third-party recipe article or copyrighted recipe corpus is copied into the app. The 150 global recipes use locally bundled, human-shot food photography sourced from Wikimedia Commons under public-domain, CC0, CC BY, or CC BY-SA terms. Creator, source-file, and license metadata is preserved in `src/data/recipePhotoCredits.ts`, linked from every recipe, and collected on the in-app photo credits page. The earlier generated image set is retained outside the active catalog under `assets/images/recipes/archive/ai-generated`. Global dish selection was cross-checked against the [TasteAtlas dishes index](https://www.tasteatlas.com/best/dishes), [TasteAtlas recipe index](https://www.tasteatlas.com/best-recipes-in-the-world), and the [HelloFresh Global Food Trends Report 2025](https://cdn.hellofresh.com/gb/content/HelloFresh_Global_Trend_Report_2025.pdf), then balanced across regions for practical home cooking.
 
 ## Deferred cloud/release work
 

@@ -57,12 +57,12 @@ export default function LocalDataScreen() {
         <Database size={23} color={colors.herb} />
         <View style={styles.noticeCopy}>
           <Text style={styles.noticeTitle}>Stored only in this browser</Text>
-          <Text style={styles.noticeText}>{state.importedRecipes.length} imported recipes, {Object.keys(state.versions).length} adapted recipes, and {state.collections.length} collections are included.</Text>
+          <Text style={styles.noticeText}>{state.importedRecipes.length} imported recipes, {state.savedPosts.length} saved posts, {Object.keys(state.versions).length} adapted recipes, and {state.collections.length} collections are included.</Text>
         </View>
       </View>
 
       <Text style={styles.sectionTitle}>Export a backup</Text>
-      <Text style={styles.help}>The file contains structured recipes, original versions, adaptations, saved recipes, collections, and preferences.</Text>
+      <Text style={styles.help}>The file contains structured recipes, original versions, adaptations, saved recipes, saved post links and previews, collections, and preferences.</Text>
       <TextInput accessibilityLabel="FlexiCook backup JSON" value={backup} editable={false} multiline selectTextOnFocus style={styles.backupBox} />
       <Button label="Download backup file" icon={<Download size={18} color={colors.surface} />} onPress={downloadBackup} style={styles.button} />
 

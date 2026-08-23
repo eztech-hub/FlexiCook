@@ -1,7 +1,7 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { router, type Href } from 'expo-router';
-import { Bookmark, ChefHat, Cloud, Database, Laptop, LogOut, Ruler, ShieldCheck, UserRound } from 'lucide-react-native';
+import { Bookmark, ChefHat, Cloud, Database, Images, Laptop, LogOut, Ruler, ShieldCheck, UserRound } from 'lucide-react-native';
 import type { SkillLevel, UnitSystem } from '@/domain/recipe';
 import { isLocalEdition, runtimeConfig } from '@/config/runtime';
 import { Button } from '@/components/Button';
@@ -34,11 +34,12 @@ export default function ProfileScreen() {
 
       <Text style={styles.sectionTitle}>Your FlexiCook</Text>
       <View style={styles.statsRow}>
-        <Stat icon={<Bookmark size={20} color={colors.accent} />} value={state.savedIds.length} label="Saved" />
+        <Stat icon={<Bookmark size={20} color={colors.accent} />} value={state.savedIds.length + state.savedPosts.length} label="Saved items" />
         <Stat icon={<Database size={20} color={colors.accent} />} value={recipes.length} label="Recipes" />
         <Stat icon={<Cloud size={20} color={colors.accent} />} value={Object.keys(state.versions).length} label="Adapted" />
       </View>
       <View style={styles.privacy}><ShieldCheck size={22} color={colors.herb} /><View style={styles.privacyCopy}><Text style={styles.privacyTitle}>{isLocalEdition ? 'Private by default' : 'Originals stay recoverable'}</Text><Text style={styles.privacyText}>{isLocalEdition ? 'Recipes, adaptations, collections, and preferences stay in this browser. Export a backup whenever you want a portable copy.' : 'Adaptations create a separate version. Canonical and imported source recipes are never silently overwritten.'}</Text></View></View>
+      <Button label="Recipe photo credits" variant="secondary" icon={<Images size={18} color={colors.herb} />} onPress={() => router.push('/photo-credits' as Href)} style={styles.creditsButton} />
       {state.persistenceError ? <Text accessibilityRole="alert" style={styles.error}>{state.persistenceError}</Text> : null}
     </Screen>
   );
@@ -78,5 +79,6 @@ const styles = StyleSheet.create({
   privacyCopy: { flex: 1 },
   privacyTitle: { ...typography.label, color: colors.herb },
   privacyText: { ...typography.small, color: colors.herb, marginTop: 3 },
+  creditsButton: { marginTop: spacing.md },
   error: { ...typography.small, color: colors.danger, marginTop: spacing.md },
 });

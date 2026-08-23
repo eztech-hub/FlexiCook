@@ -1,12 +1,14 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
-import { ClipboardPaste, FileImage, Link2, PenLine, ShieldCheck } from 'lucide-react-native';
+import { BookmarkPlus, ClipboardPaste, FileImage, Link2, PenLine, ShieldCheck } from 'lucide-react-native';
 import { Button } from '@/components/Button';
 import { Screen } from '@/components/Screen';
 import { runtimeConfig } from '@/config/runtime';
 import { createRecipeImportService } from '@/services/import/createRecipeImportService';
 import { setImportDraft } from '@/services/import/importDraftStore';
+import { LocalPostPreviewService } from '@/services/posts/LocalPostPreviewService';
+import { useApp } from '@/state/AppProvider';
 import { colors, radii, spacing, typography } from '@/ui/theme';
 
 type ImportMode = 'url' | 'text' | 'image';
@@ -25,11 +27,13 @@ Toss with pasta, lemon, and parmesan.`;
 
 export default function ImportScreen() {
   const service = useMemo(() => createRecipeImportService(), []);
+  const postPreviewService = useMemo(() => new LocalPostPreviewService(), []);
+  const { savePost } = useApp();
   const [mode, setMode] = useState<ImportMode>('url');
   const [url, setUrl] = useState('');
   const [text, setText] = useState('');
   const [fallbackText, setFallbackText] = useState('');
-  const [loading, setLoading] = useState(false);
+  const [loadingAction, setLoadingAction] = useState<'recipe' | 'post'>();
   const [error, setError] = useState<string>();
   const [localService, setLocalService] = useState<'checking' | 'ready' | 'offline'>('checking');
 
@@ -49,7 +53,7 @@ export default function ImportScreen() {
   }, []);
 
   const submit = async () => {
-    setLoading(true);
+    setLoadingAction('recipe');
     setError(undefined);
     try {
       const preview = mode === 'url' ? await service.fromUrl(url, fallbackText || undefined) : await service.fromText(text);
@@ -58,7 +62,27 @@ export default function ImportScreen() {
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'The recipe could not be imported.');
     } finally {
-      setLoading(false);
+      setLoadingAction(undefined);
+    }
+  };
+
+  const saveLink = async () => {
+    setLoadingAction('post');
+    setError(undefined);
+    try {
+      const result = await postPreviewService.fromUrl(url);
+      savePost(result.post);
+      router.push({
+        pathname: '/(tabs)/saved',
+        params: {
+          mode: 'posts',
+          notice: result.warning ?? 'Post saved with its public preview.',
+        },
+      });
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'The post could not be saved.');
+    } finally {
+      setLoadingAction(undefined);
     }
   };
 
@@ -75,13 +99,16 @@ export default function ImportScreen() {
 
       {mode === 'url' ? (
         <View style={styles.formCard}>
-          <Text style={styles.formTitle}>Paste a recipe link</Text>
-          <View style={styles.serviceRow}><View style={[styles.serviceDot, localService === 'ready' ? styles.serviceReady : localService === 'offline' ? styles.serviceOffline : undefined]} /><Text style={styles.serviceText}>{localService === 'ready' ? 'Local URL extractor ready' : localService === 'offline' ? 'Local URL extractor offline · caption fallback still works' : 'Checking local URL extractor…'}</Text></View>
-          <TextInput accessibilityLabel="Recipe URL" value={url} onChangeText={setUrl} autoCapitalize="none" keyboardType="url" placeholder="https://instagram.com/..." placeholderTextColor={colors.inkMuted} style={styles.input} />
-          <Text style={styles.help}>Recipe websites are read by the local companion process when they expose Recipe JSON-LD. Social links can use the caption fallback below.</Text>
+          <Text style={styles.formTitle}>Save a post or import a recipe</Text>
+          <View style={styles.serviceRow}><View style={[styles.serviceDot, localService === 'ready' ? styles.serviceReady : localService === 'offline' ? styles.serviceOffline : undefined]} /><Text style={styles.serviceText}>{localService === 'ready' ? 'Local link previews and recipe extraction ready' : localService === 'offline' ? 'Local link service offline · links can still be saved' : 'Checking local link service…'}</Text></View>
+          <TextInput accessibilityLabel="Post or recipe URL" value={url} onChangeText={setUrl} autoCapitalize="none" keyboardType="url" placeholder="https://instagram.com/p/..." placeholderTextColor={colors.inkMuted} style={styles.input} />
+          <Text style={styles.help}>Save a public post with its available thumbnail and reopen it anytime from Saved → Posts.</Text>
+          <Button label="Save post" icon={<BookmarkPlus size={19} color={colors.surface} />} loading={loadingAction === 'post'} disabled={!url.trim() || loadingAction === 'recipe'} onPress={() => void saveLink()} style={styles.button} />
+          <Text style={styles.recipeDivider}>OR STRUCTURE IT AS A RECIPE</Text>
+          <Text style={styles.help}>Recipe websites are read when they expose Recipe JSON-LD. Social links can use pasted caption or recipe text below.</Text>
           <View style={styles.fallbackBox}><Text style={styles.fallbackTitle}>Caption or recipe text (optional fallback)</Text><TextInput accessibilityLabel="Recipe caption fallback" value={fallbackText} onChangeText={setFallbackText} multiline placeholder="Paste the caption if the source blocks extraction..." placeholderTextColor={colors.inkMuted} style={styles.textAreaSmall} /></View>
           {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
-          <Button label="Import & review" loading={loading} disabled={!url.trim()} onPress={() => void submit()} style={styles.button} />
+          <Button label="Import recipe & review" variant="secondary" loading={loadingAction === 'recipe'} disabled={!url.trim() || loadingAction === 'post'} onPress={() => void submit()} style={styles.button} />
         </View>
       ) : null}
 
@@ -92,7 +119,7 @@ export default function ImportScreen() {
           <TextInput accessibilityLabel="Recipe text" value={text} onChangeText={setText} multiline textAlignVertical="top" placeholder={exampleText} placeholderTextColor={colors.inkMuted} style={styles.textArea} />
           <Pressable accessibilityRole="button" onPress={() => setText(exampleText)}><Text style={styles.exampleLink}>Use an example recipe</Text></Pressable>
           {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
-          <Button label="Structure recipe" loading={loading} disabled={!text.trim()} onPress={() => void submit()} style={styles.button} />
+          <Button label="Structure recipe" loading={loadingAction === 'recipe'} disabled={!text.trim()} onPress={() => void submit()} style={styles.button} />
         </View>
       ) : null}
 
@@ -133,6 +160,7 @@ const styles = StyleSheet.create({
   serviceText: { ...typography.small, flex: 1 },
   input: { ...typography.body, minHeight: 54, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.background, borderRadius: radii.md, paddingHorizontal: spacing.lg, marginTop: spacing.lg },
   fallbackBox: { marginTop: spacing.lg },
+  recipeDivider: { ...typography.label, color: colors.inkMuted, fontSize: 10, marginTop: spacing.xl, marginBottom: spacing.xs, letterSpacing: 0.8 },
   fallbackTitle: typography.label,
   textAreaSmall: { ...typography.body, minHeight: 96, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.background, borderRadius: radii.md, padding: spacing.md, marginTop: spacing.sm, textAlignVertical: 'top' },
   textArea: { ...typography.body, minHeight: 260, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.background, borderRadius: radii.md, padding: spacing.md, marginTop: spacing.lg, textAlignVertical: 'top' },

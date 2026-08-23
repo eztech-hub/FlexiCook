@@ -160,6 +160,101 @@ const stringList = (value) => {
   return [];
 };
 
+const decodeHtml = (value) =>
+  value
+    .replace(/&quot;|&#34;/gi, '"')
+    .replace(/&#39;|&#x27;|&apos;/gi, "'")
+    .replace(/&amp;/gi, '&')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&#(\d+);/g, (_match, code) => String.fromCodePoint(Number(code)))
+    .replace(/&#x([0-9a-f]+);/gi, (_match, code) => String.fromCodePoint(Number.parseInt(code, 16)))
+    .replace(/\s+/g, ' ')
+    .trim();
+
+const attributesFromTag = (tag) => {
+  const attributes = {};
+  const pattern = /([^\s=/>]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/g;
+  for (const match of tag.matchAll(pattern)) {
+    attributes[match[1].toLowerCase()] = decodeHtml(match[2] ?? match[3] ?? match[4] ?? '');
+  }
+  return attributes;
+};
+
+const extractPagePreview = (html, pageUrl) => {
+  const metadata = {};
+  for (const match of html.matchAll(/<meta\b[^>]*>/gi)) {
+    const attributes = attributesFromTag(match[0]);
+    const key = (attributes.property || attributes.name || '').toLowerCase();
+    if (key && attributes.content && metadata[key] === undefined) {
+      metadata[key] = attributes.content;
+    }
+  }
+  const titleMatch = html.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i);
+  const rawThumbnail =
+    metadata['og:image:secure_url'] ||
+    metadata['og:image'] ||
+    metadata['twitter:image'] ||
+    metadata['twitter:image:src'];
+  let thumbnailUrl;
+  if (rawThumbnail) {
+    try {
+      const candidate = new URL(rawThumbnail, pageUrl);
+      if (['http:', 'https:'].includes(candidate.protocol)) thumbnailUrl = candidate.toString();
+    } catch {
+      // Keep the bookmark usable even when a page publishes a malformed image URL.
+    }
+  }
+  const hostname = new URL(pageUrl).hostname.replace(/^www\./, '');
+  return {
+    title: decodeHtml(metadata['og:title'] || metadata['twitter:title'] || titleMatch?.[1] || hostname),
+    description: decodeHtml(
+      metadata['og:description'] || metadata['twitter:description'] || metadata.description || '',
+    ) || undefined,
+    thumbnailUrl,
+    creator: decodeHtml(metadata.author || metadata['og:site_name'] || hostname) || undefined,
+  };
+};
+
+const isTikTokHost = (hostname) =>
+  hostname === 'tiktok.com' || hostname.endsWith('.tiktok.com');
+
+const tiktokPreviewFromOEmbed = (payload) => {
+  if (!payload || typeof payload !== 'object') {
+    throw new Error('TikTok returned an unreadable preview.');
+  }
+  const caption = typeof payload.title === 'string' ? payload.title.trim() : '';
+  const creator = typeof payload.author_name === 'string' ? payload.author_name.trim() : '';
+  const thumbnailUrl =
+    typeof payload.thumbnail_url === 'string' && /^https?:\/\//i.test(payload.thumbnail_url)
+      ? payload.thumbnail_url
+      : undefined;
+  return {
+    title: creator ? `${creator} on TikTok` : caption || 'TikTok post',
+    description: caption || undefined,
+    thumbnailUrl,
+    creator: creator || 'TikTok',
+  };
+};
+
+const fetchTikTokPreview = async (value) => {
+  const postUrl = await assertPublicUrl(value);
+  if (!isTikTokHost(postUrl.hostname.toLowerCase())) {
+    throw new Error('The supplied link is not a TikTok URL.');
+  }
+  const endpoint = new URL('https://www.tiktok.com/oembed');
+  endpoint.searchParams.set('url', postUrl.toString());
+  const response = await fetch(endpoint, {
+    signal: AbortSignal.timeout(12_000),
+    headers: {
+      Accept: 'application/json',
+      'User-Agent': 'FlexiCookLocal/1.0 (+local saved-post preview)',
+    },
+  });
+  if (!response.ok) throw new Error(`TikTok preview returned HTTP ${response.status}.`);
+  return tiktokPreviewFromOEmbed(await response.json());
+};
+
 const toDocument = (recipe) => {
   const ingredients = Array.isArray(recipe.recipeIngredient)
     ? recipe.recipeIngredient.filter((item) => typeof item === 'string')
@@ -234,6 +329,27 @@ const handleLocalServiceRequest = async ({
         },
       };
     }
+    if (method === 'POST' && pathname === '/preview') {
+      if (!body || typeof body.url !== 'string') throw new Error('A post URL is required.');
+      let postUrl;
+      try {
+        postUrl = new URL(body.url);
+      } catch {
+        throw new Error('Enter a complete post URL beginning with https://');
+      }
+      if (isTikTokHost(postUrl.hostname.toLowerCase())) {
+        try {
+          return { status: 200, payload: { preview: await fetchTikTokPreview(body.url) } };
+        } catch {
+          // Fall back to public page metadata for unsupported or unavailable TikTok posts.
+        }
+      }
+      const html = await fetchRecipePage(body.url);
+      return {
+        status: 200,
+        payload: { preview: extractPagePreview(html, body.url) },
+      };
+    }
     if (method === 'POST' && pathname === '/ollama/chat') {
       return { status: 200, payload: await proxyOllama(body, ollamaUrl) };
     }
@@ -244,4 +360,4 @@ const handleLocalServiceRequest = async ({
   }
 };
 
-module.exports = { handleLocalServiceRequest };
+module.exports = { extractPagePreview, handleLocalServiceRequest, tiktokPreviewFromOEmbed };

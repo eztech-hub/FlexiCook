@@ -16,6 +16,7 @@ import type {
   Unit,
   UnitSystem,
 } from '@/domain/recipe';
+import type { SavedPost } from '@/domain/savedPost';
 import {
   applyAdaptationToVersion,
   createVersionState,
@@ -52,6 +53,8 @@ type AppAction =
   | { type: 'mark-recent'; recipeId: string }
   | { type: 'save-version'; recipeId: string; version: RecipeVersionState }
   | { type: 'import-recipe'; recipe: Recipe }
+  | { type: 'save-post'; post: SavedPost }
+  | { type: 'remove-post'; postId: string }
   | { type: 'create-collection'; collection: Collection }
   | { type: 'toggle-collection-recipe'; collectionId: string; recipeId: string }
   | { type: 'set-preferences'; skillLevel?: SkillLevel; unitSystem?: UnitSystem };
@@ -66,6 +69,7 @@ const defaultPersistedState: PersistedAppState = {
     { id: 'high-protein', name: 'High Protein', recipeIds: [] },
     { id: 'date-night', name: 'Date Night', recipeIds: [] },
   ],
+  savedPosts: [],
   importedRecipes: [],
   versions: {},
 };
@@ -124,6 +128,16 @@ const reducer = (state: AppState, action: AppAction): AppState => {
           ...state.importedRecipes.filter((recipe) => recipe.id !== action.recipe.id),
         ],
       };
+    case 'save-post':
+      return {
+        ...state,
+        savedPosts: [
+          action.post,
+          ...state.savedPosts.filter((post) => post.canonicalUrl !== action.post.canonicalUrl),
+        ],
+      };
+    case 'remove-post':
+      return { ...state, savedPosts: state.savedPosts.filter((post) => post.id !== action.postId) };
     case 'create-collection':
       return { ...state, collections: [...state.collections, action.collection] };
     case 'toggle-collection-recipe':
@@ -168,6 +182,8 @@ type AppContextValue = {
   saveUserEdit: (recipe: Recipe) => void;
   restoreOriginal: (recipeId: string) => void;
   importRecipe: (recipe: Recipe) => void;
+  savePost: (post: SavedPost) => void;
+  removePost: (postId: string) => void;
   createCollection: (name: string) => void;
   toggleCollectionRecipe: (collectionId: string, recipeId: string) => void;
   setPreferences: (preferences: { skillLevel?: SkillLevel; unitSystem?: UnitSystem }) => void;
@@ -367,6 +383,8 @@ export function AppProvider({ children }: React.PropsWithChildren) {
           );
         }
       },
+      savePost: (post) => dispatch({ type: 'save-post', post }),
+      removePost: (postId) => dispatch({ type: 'remove-post', postId }),
       createCollection: (name) =>
         dispatch({
           type: 'create-collection',

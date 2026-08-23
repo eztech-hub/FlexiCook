@@ -6,6 +6,7 @@ import {
   skillLevelSchema,
   unitSystemSchema,
 } from '@/domain/recipe';
+import { savedPostSchema } from '@/domain/savedPost';
 
 export const collectionSchema = z.object({
   id: z.string().min(1),
@@ -25,6 +26,7 @@ export const persistedAppStateSchema = z.object({
   savedIds: z.array(z.string().min(1)),
   recentIds: z.array(z.string().min(1)),
   collections: z.array(collectionSchema),
+  savedPosts: z.array(savedPostSchema).default([]),
   importedRecipes: z.array(recipeSchema),
   versions: z.record(z.string(), recipeVersionStateSchema),
 });
